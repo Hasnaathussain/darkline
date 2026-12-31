@@ -393,6 +393,7 @@ pub fn merge(a: &MergeArgs, g: &Global) -> Result<(), Fail> {
     // both forms stay fillable.
     let mut doc: Option<EditDoc> = None;
     let mut picks = Vec::new();
+    let mut titles_by_source = Vec::new();
     let mut shared: HashMap<String, usize> = HashMap::new();
     for (f, r) in specs.iter() {
         let reuse = shared.get(f).copied();
@@ -409,6 +410,7 @@ pub fn merge(a: &MergeArgs, g: &Global) -> Result<(), Fail> {
                     }
                     Some(d) => d.add_source(src),
                 };
+                titles_by_source.push(stem(f));
                 if !doc.as_ref().expect("opened").has_form_fields(si) {
                     shared.insert(f.clone(), si);
                 }
@@ -423,13 +425,7 @@ pub fn merge(a: &MergeArgs, g: &Global) -> Result<(), Fail> {
         picks.extend(pages.into_iter().map(|page| Pick { source: si, page, rotate: 0 }));
     }
     let mut doc = doc.ok_or_else(|| Fail::usage("no inputs"))?;
-    let mut by_source: Vec<String> = Vec::new();
-    for (f, _) in &specs {
-        if !shared.contains_key(f) || !by_source.contains(&stem(f)) {
-            by_source.push(stem(f));
-        }
-    }
-    let options = AssembleOptions { outline: outline_mode(a.outline, by_source), forms: !a.no_forms, attachments: !a.no_attachments, metadata_from: 0 };
+    let options = AssembleOptions { outline: outline_mode(a.outline, titles_by_source), forms: !a.no_forms, attachments: !a.no_attachments, metadata_from: 0 };
     let n = picks.len();
     doc.apply(Op::SetPages { picks, options }).map_err(Fail::from)?;
     let w = WriteOpts { dry_run: a.dry_run, ..Default::default() };
